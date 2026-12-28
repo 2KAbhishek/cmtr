@@ -32,6 +32,14 @@ Before you begin, ensure you have met the following requirements:
 
 ## Installing
 
+### 🍺 Homebrew (macOS arm64 & Linux)
+
+```bash
+brew install 2KAbhishek/tap/cmtr
+```
+
+### 🛠️ From Source
+
 To install cmtr, follow these steps:
 
 ```bash
