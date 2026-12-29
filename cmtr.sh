@@ -146,16 +146,16 @@ select_commit_fallback() {
 select_commit() {
     ensure_git_repo
 
-    if ! command -v fzf &>/dev/null; then
-        select_commit_fallback
-        return
-    fi
-
     local changes
     changes="$(list_changed_files)"
     if [ -z "$changes" ]; then
         echo -e "\u001b[33;1mNo changed or untracked files to commit.\u001b[0m"
         return 0
+    fi
+
+    if ! command -v fzf &>/dev/null; then
+        select_commit_fallback
+        return
     fi
 
     local script_path
@@ -164,7 +164,9 @@ select_commit() {
 
     local tab_bind="tab:execute-silent('$script_path' --stage {2})+reload($reload_cmd)+down"
     local btab_bind="btab:execute-silent('$script_path' --unstage {2})+reload($reload_cmd)+up"
+    local has_fzf_077=false
     if fzf_at_least "0.77.0"; then
+        has_fzf_077=true
         tab_bind="tab:execute-silent('$script_path' --stage {2})+reload($reload_cmd)+refresh-preview+refresh-preview2+down"
         btab_bind="btab:execute-silent('$script_path' --unstage {2})+reload($reload_cmd)+refresh-preview+refresh-preview2+up"
     fi
@@ -183,52 +185,28 @@ select_commit() {
         --bind="ctrl-r:reload($reload_cmd)"
     )
 
-    if fzf_at_least "0.35.0"; then
-        fzf_args+=(--preview-label='  Unstaged ')
-    fi
-
-    if ! fzf_has_user_color; then
-        if fzf_at_least "0.52.0"; then
-            fzf_args+=(--color='hl:reverse,hl+:bold:reverse,selected-hl:reverse')
-        else
-            fzf_args+=(--color='hl:reverse,hl+:bold:reverse')
+    if [ "$has_fzf_077" = true ]; then
+        if ! fzf_has_user_color; then
+            fzf_args+=("--color=hl:reverse,hl+:bold:reverse,selected-hl:reverse")
         fi
-    fi
-
-    if fzf_at_least "0.60.0"; then
-        fzf_args+=(--accept-nth=2)
-    fi
-
-    if fzf_at_least "0.61.0"; then
-        fzf_args+=(--ghost='Filter changed files...')
-    fi
-
-    if fzf_at_least "0.63.0"; then
-        if fzf_at_least "0.72.0"; then
-            fzf_args+=(--footer-border=inline)
-        else
-            fzf_args+=(--footer-border=line)
-        fi
-        if fzf_at_least "0.77.0"; then
-            fzf_args+=(--footer=' tab stage · S-tab unstage · ^v staged preview · ^r refresh · 󰌑 commit ')
-        else
-            fzf_args+=(--footer=' tab stage · S-tab unstage · ^r refresh · 󰌑 commit ')
-        fi
-    else
-        fzf_args+=(--header='tab: stage · shift-tab: unstage · ctrl-r: refresh · enter: commit')
-    fi
-
-    if fzf_at_least "0.71.0"; then
-        fzf_args+=(--track --id-nth=2)
-    fi
-
-    if fzf_at_least "0.77.0"; then
         fzf_args+=(
+            --preview-label='  Unstaged '
+            --accept-nth=2
+            --ghost='Filter changed files...'
+            --footer-border=inline
+            --footer=' tab stage · S-tab unstage · ^v staged preview · ^r refresh · 󰌑 commit '
+            --track
+            --id-nth=2
             --preview2="'$script_path' --preview-staged {2}"
             --preview2-window='40%:wrap:border-top'
             --preview2-label='  Staged '
             --bind="ctrl-v:toggle-preview2"
         )
+    else
+        if ! fzf_has_user_color; then
+            fzf_args+=("--color=hl:reverse,hl+:bold:reverse")
+        fi
+        fzf_args+=(--header='tab: stage · shift-tab: unstage · ctrl-r: refresh · enter: commit')
     fi
 
     local selected
@@ -281,52 +259,54 @@ sync_commit() {
     git push
 }
 
-case "${1:-}" in
---list-helper)
-    list_changed_files
-    ;;
---preview-unstaged)
-    preview_unstaged "${2:-}"
-    ;;
---preview-staged)
-    preview_staged "${2:-}"
-    ;;
---stage)
-    stage_file "${2:-}"
-    ;;
---unstage)
-    unstage_file "${2:-}"
-    ;;
--a)
-    batch_commit
-    ;;
--b)
-    backup_commit
-    ;;
--s)
-    sync_commit
-    ;;
--h | --help)
-    echo "cmtr: Quickly commit files in git"
-    echo
-    echo "USAGE:"
-    echo "    cmtr [FLAG]"
-    echo
-    echo "FLAGS:"
-    echo "    (none)      Interactive fzf staging & commit picker (falls back to bash select)"
-    echo "    -a          Commit all files in separate commits"
-    echo "    -b          Commit all files in a backup commit"
-    echo "    -s          Backup and sync commit"
-    echo "    -h, --help  Show this help"
-    echo
-    echo "KEYBINDINGS (in fzf mode):"
-    echo "    Tab         Stage highlighted file"
-    echo "    Shift-Tab   Unstage highlighted file"
-    echo "    Ctrl-v      Toggle staged diff preview (fzf 0.77+)"
-    echo "    Ctrl-r      Refresh changed file list"
-    echo "    Enter       Commit staged files (auto-stages selection if nothing is staged)"
-    ;;
-*)
-    select_commit
-    ;;
-esac
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    case "${1:-}" in
+    --list-helper)
+        list_changed_files
+        ;;
+    --preview-unstaged)
+        preview_unstaged "${2:-}"
+        ;;
+    --preview-staged)
+        preview_staged "${2:-}"
+        ;;
+    --stage)
+        stage_file "${2:-}"
+        ;;
+    --unstage)
+        unstage_file "${2:-}"
+        ;;
+    -a)
+        batch_commit
+        ;;
+    -b)
+        backup_commit
+        ;;
+    -s)
+        sync_commit
+        ;;
+    -h | --help)
+        echo "cmtr: Quickly commit files in git"
+        echo
+        echo "USAGE:"
+        echo "    cmtr [FLAG]"
+        echo
+        echo "FLAGS:"
+        echo "    (none)      Interactive fzf staging & commit picker (falls back to bash select)"
+        echo "    -a          Commit all files in separate commits"
+        echo "    -b          Commit all files in a backup commit"
+        echo "    -s          Backup and sync commit"
+        echo "    -h, --help  Show this help"
+        echo
+        echo "KEYBINDINGS (in fzf mode):"
+        echo "    Tab         Stage highlighted file"
+        echo "    Shift-Tab   Unstage highlighted file"
+        echo "    Ctrl-v      Toggle staged diff preview (fzf 0.77+)"
+        echo "    Ctrl-r      Refresh changed file list"
+        echo "    Enter       Commit staged files (auto-stages selection if nothing is staged)"
+        ;;
+    *)
+        select_commit
+        ;;
+    esac
+fi
