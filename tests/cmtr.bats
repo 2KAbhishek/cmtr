@@ -92,3 +92,146 @@ load test_helper
     [ "$status" -eq 0 ]
     [[ "$output" == *"No changed or untracked files"* ]]
 }
+
+@test "backup_commit stages and commits all changes with timestamp message" {
+    cd "$REPO_DIR"
+    echo "backup data" >backup.txt
+    run backup_commit
+    [ "$status" -eq 0 ]
+    run git status --short
+    [ -z "$output" ]
+    run git log -1 --pretty=%s
+    [ -n "$output" ]
+}
+
+@test "batch_commit creates separate commits for files" {
+    cd "$REPO_DIR"
+    echo "one" >file1.txt
+    echo "two" >file2.txt
+    local before after
+    before="$(git rev-list --count HEAD)"
+    run batch_commit
+    [ "$status" -eq 0 ]
+    after="$(git rev-list --count HEAD)"
+    [ "$((after - before))" -ge 2 ]
+    run git log -n 3 --pretty=%s
+    [[ "$output" == *"feat: add file1.txt"* ]]
+    [[ "$output" == *"feat: add file2.txt"* ]]
+}
+
+@test "sync_commit pulls, commits backup, and pushes to remote" {
+    local bare="$TEST_TMPDIR/remote.git"
+    git init --bare -q "$bare"
+    git -C "$REPO_DIR" remote add origin "$bare"
+    local branch
+    branch="$(git -C "$REPO_DIR" branch --show-current)"
+    git -C "$REPO_DIR" push -qu origin "$branch"
+
+    cd "$REPO_DIR"
+    echo "sync data" >synced.txt
+    run sync_commit
+    [ "$status" -eq 0 ]
+    run git --git-dir="$bare" log -1 --stat
+    [[ "$output" == *"synced.txt"* ]]
+}
+
+@test "select_commit auto-stages selection and uses default or custom message with stub fzf" {
+    mkdir -p "$TEST_TMPDIR/bin"
+    cat >"$TEST_TMPDIR/bin/fzf" <<EOF
+#!/usr/bin/env bash
+if [[ "\${1:-}" == "--version" ]]; then
+    echo "0.77.0 (stub)"
+    exit 0
+fi
+cat >/dev/null
+echo "auto.txt"
+EOF
+    chmod +x "$TEST_TMPDIR/bin/fzf"
+    export PATH="$TEST_TMPDIR/bin:$PATH"
+
+    cd "$REPO_DIR"
+    echo "auto content" >auto.txt
+    run bash -c 'source "$1"; printf "\n" | select_commit' _ "$CMTR_SCRIPT"
+    [ "$status" -eq 0 ]
+    run git log -1 --pretty=%s
+    [ "$output" = "feat: add auto.txt" ]
+
+    echo "custom content" >auto.txt
+    run bash -c 'source "$1"; printf "fix: custom msg\n" | select_commit' _ "$CMTR_SCRIPT"
+    [ "$status" -eq 0 ]
+    run git log -1 --pretty=%s
+    [ "$output" = "fix: custom msg" ]
+}
+
+@test "select_commit commits only pre-staged files when something is already staged" {
+    mkdir -p "$TEST_TMPDIR/bin"
+    cat >"$TEST_TMPDIR/bin/fzf" <<EOF
+#!/usr/bin/env bash
+if [[ "\${1:-}" == "--version" ]]; then
+    echo "0.77.0 (stub)"
+    exit 0
+fi
+cat >/dev/null
+echo "unstaged.txt"
+EOF
+    chmod +x "$TEST_TMPDIR/bin/fzf"
+    export PATH="$TEST_TMPDIR/bin:$PATH"
+
+    cd "$REPO_DIR"
+    echo "staged" >staged.txt
+    echo "unstaged" >unstaged.txt
+    git add staged.txt
+
+    run bash -c 'source "$1"; printf "chore: staged only\n" | select_commit' _ "$CMTR_SCRIPT"
+    [ "$status" -eq 0 ]
+    run git log -1 --pretty=%s
+    [ "$output" = "chore: staged only" ]
+    run git show --name-only --pretty="" HEAD
+    [ "$output" = "staged.txt" ]
+    run git status --short
+    [[ "$output" == *"unstaged.txt"* ]]
+}
+
+@test "select_commit cancels cleanly when fzf returns empty" {
+    mkdir -p "$TEST_TMPDIR/bin"
+    cat >"$TEST_TMPDIR/bin/fzf" <<EOF
+#!/usr/bin/env bash
+if [[ "\${1:-}" == "--version" ]]; then
+    echo "0.77.0 (stub)"
+    exit 0
+fi
+cat >/dev/null
+exit 130
+EOF
+    chmod +x "$TEST_TMPDIR/bin/fzf"
+    export PATH="$TEST_TMPDIR/bin:$PATH"
+
+    cd "$REPO_DIR"
+    echo "dirty" >>a.txt
+    local before after
+    before="$(git rev-list --count HEAD)"
+    run select_commit
+    [ "$status" -eq 0 ]
+    after="$(git rev-list --count HEAD)"
+    [ "$before" = "$after" ]
+}
+
+@test "select_commit_fallback stages and commits via bash select" {
+    cd "$REPO_DIR"
+    echo "fallback change" >>a.txt
+    run bash -c 'source "$1"; printf "1\ny\nfix: fallback\nn\n" | select_commit_fallback' _ "$CMTR_SCRIPT"
+    [ "$status" -eq 0 ]
+    run git log -1 --pretty=%s
+    [ "$output" = "fix: fallback" ]
+}
+
+@test "-h and --help display usage and keybindings" {
+    run bash "$CMTR_SCRIPT" -h
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"USAGE:"* ]]
+    [[ "$output" == *"Ctrl-v"* ]]
+
+    run bash "$CMTR_SCRIPT" --help
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"USAGE:"* ]]
+}
