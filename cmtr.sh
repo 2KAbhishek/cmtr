@@ -49,7 +49,7 @@ ensure_git_repo() {
 }
 
 list_changed_files() {
-    git status --short --untracked-files=all | while IFS= read -r line; do
+    git -c core.quotepath=false status --short --untracked-files=all | while IFS= read -r line; do
         [ -z "$line" ] && continue
         local status="${line:0:2}"
         local path="${line:3}"
@@ -158,17 +158,18 @@ select_commit() {
         return
     fi
 
-    local script_path
+    local script_path q_script
     script_path="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || realpath "${BASH_SOURCE[0]}" 2>/dev/null || echo "$0")"
-    local reload_cmd="'$script_path' --list-helper"
+    printf -v q_script '%q' "$script_path"
+    local reload_cmd="$q_script --list-helper"
 
-    local tab_bind="tab:execute-silent('$script_path' --stage {2})+reload($reload_cmd)+down"
-    local btab_bind="btab:execute-silent('$script_path' --unstage {2})+reload($reload_cmd)+up"
+    local tab_bind="tab:execute-silent($q_script --stage {2})+reload($reload_cmd)+down"
+    local btab_bind="btab:execute-silent($q_script --unstage {2})+reload($reload_cmd)+up"
     local has_fzf_077=false
     if fzf_at_least "0.77.0"; then
         has_fzf_077=true
-        tab_bind="tab:execute-silent('$script_path' --stage {2})+reload($reload_cmd)+refresh-preview+refresh-preview2+down"
-        btab_bind="btab:execute-silent('$script_path' --unstage {2})+reload($reload_cmd)+refresh-preview+refresh-preview2+up"
+        tab_bind="tab:execute-silent($q_script --stage {2})+reload($reload_cmd)+refresh-preview+refresh-preview2+down"
+        btab_bind="btab:execute-silent($q_script --unstage {2})+reload($reload_cmd)+refresh-preview+refresh-preview2+up"
     fi
 
     local -a fzf_args=(
@@ -176,9 +177,8 @@ select_commit() {
         --multi
         --layout=reverse
         --delimiter=$'\t'
-        --highlight-line
         --prompt='󰊢 cmtr ❯ '
-        --preview="'$script_path' --preview-unstaged {2}"
+        --preview="$q_script --preview-unstaged {2}"
         --preview-window='right:60%:wrap:border-rounded'
         --bind="$tab_bind"
         --bind="$btab_bind"
@@ -190,6 +190,7 @@ select_commit() {
             fzf_args+=("--color=hl:reverse,hl+:bold:reverse,selected-hl:reverse")
         fi
         fzf_args+=(
+            --highlight-line
             --preview-label='  Unstaged '
             --accept-nth=2
             --ghost='Filter changed files...'
@@ -197,7 +198,7 @@ select_commit() {
             --footer=' tab stage · S-tab unstage · ^v staged preview · ^r refresh · 󰌑 commit '
             --track
             --id-nth=2
-            --preview2="'$script_path' --preview-staged {2}"
+            --preview2="$q_script --preview-staged {2}"
             --preview2-window='40%:wrap:border-top'
             --preview2-label='  Staged '
             --bind="ctrl-v:toggle-preview2"
@@ -214,7 +215,7 @@ select_commit() {
     [ -z "$selected" ] && return 0
 
     local staged_now
-    staged_now="$(git diff --cached --name-only)"
+    staged_now="$(git -c core.quotepath=false diff --cached --name-only)"
 
     local first_file=""
     local -a chosen_files=()
@@ -231,7 +232,7 @@ select_commit() {
             git add -- "$file"
             echo -e "\u001b[32;1mStaged $file\u001b[0m"
         done
-        staged_now="$(git diff --cached --name-only)"
+        staged_now="$(git -c core.quotepath=false diff --cached --name-only)"
     fi
 
     if [ -z "$staged_now" ]; then

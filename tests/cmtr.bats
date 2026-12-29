@@ -235,3 +235,36 @@ EOF
     [ "$status" -eq 0 ]
     [[ "$output" == *"USAGE:"* ]]
 }
+
+@test "list_changed_files outputs unescaped non-ASCII filenames" {
+    cd "$REPO_DIR"
+    echo "bonjour" >"café.txt"
+    run list_changed_files
+    [ "$status" -eq 0 ]
+    [[ "$output" == *$'\tcafé.txt'* ]]
+    [[ "$output" != *'\\303'* ]]
+}
+
+@test "select_commit omits --highlight-line on fzf < 0.77" {
+    local args_log="$TEST_TMPDIR/cmtr_args.txt"
+    mkdir -p "$TEST_TMPDIR/bin"
+    cat >"$TEST_TMPDIR/bin/fzf" <<EOF
+#!/usr/bin/env bash
+if [[ "\${1:-}" == "--version" ]]; then
+    echo "0.50.0 (stub)"
+    exit 0
+fi
+printf '%s\n' "\$@" >"$args_log"
+cat >/dev/null
+exit 130
+EOF
+    chmod +x "$TEST_TMPDIR/bin/fzf"
+    export PATH="$TEST_TMPDIR/bin:$PATH"
+
+    cd "$REPO_DIR"
+    echo "change" >>a.txt
+    run select_commit
+    [ "$status" -eq 0 ]
+    ! grep -q -- '--highlight-line' "$args_log"
+}
+
