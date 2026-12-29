@@ -29,6 +29,8 @@ cmtr is a tool that allows developers to quickly commit files to git.
 Before you begin, ensure you have met the following requirements:
 
 - You have installed `git`
+- Optional: `fzf` (`0.77+` recommended for side-by-side unstaged/staged `--preview2` diffs; falls back to bash `select` when `fzf` is not installed)
+- Optional: `delta` and `bat` for richer diff/untracked file previews
 
 ## Installing
 
@@ -53,13 +55,19 @@ ln -sfnv $PWD/cmtr.sh ~/.local/bin/cmtr
 
 ```bash
 USAGE:
-    cmtr [FLAGS]
+    cmtr [FLAG]
 
 FLAGS:
-                    Select files sorted newest first
-    -a              Batch commit files oldest first
-    -n              Select files sorted by name
-    -an | -na       Batch commit files sorted by name
-    -h              Show help
+    (none)      Interactive fzf staging & commit picker (falls back to bash select)
+    -a          Commit all files in separate commits
+    -b          Commit all files in a backup commit
+    -s          Backup and sync commit
+    -h, --help  Show help
 
+KEYBINDINGS (in fzf mode):
+    Tab         Stage highlighted file
+    Shift-Tab   Unstage highlighted file
+    Ctrl-v      Toggle staged diff preview (fzf 0.77+)
+    Ctrl-r      Refresh changed file list
+    Enter       Commit staged files (auto-stages selection if nothing is staged)
 ```
