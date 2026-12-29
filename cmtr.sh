@@ -176,7 +176,7 @@ select_commit() {
         --highlight-line
         --prompt='󰊢 cmtr ❯ '
         --preview="'$script_path' --preview-unstaged {2}"
-        --preview-window='right:60%:wrap:border-left'
+        --preview-window='right:60%:wrap:border-rounded'
         --bind="$tab_bind"
         --bind="$btab_bind"
         --bind="ctrl-r:reload($reload_cmd)"
