@@ -177,14 +177,21 @@ select_commit() {
         --prompt='󰊢 cmtr ❯ '
         --preview="'$script_path' --preview-unstaged {2}"
         --preview-window='right:60%:wrap:border-left'
-        --preview-label='  Unstaged '
         --bind="$tab_bind"
         --bind="$btab_bind"
         --bind="ctrl-r:reload($reload_cmd)"
     )
 
+    if fzf_at_least "0.35.0"; then
+        fzf_args+=(--preview-label='  Unstaged ')
+    fi
+
     if ! fzf_has_user_color; then
-        fzf_args+=(--color='hl:reverse,hl+:bold:reverse,selected-hl:reverse')
+        if fzf_at_least "0.52.0"; then
+            fzf_args+=(--color='hl:reverse,hl+:bold:reverse,selected-hl:reverse')
+        else
+            fzf_args+=(--color='hl:reverse,hl+:bold:reverse')
+        fi
     fi
 
     if fzf_at_least "0.60.0"; then
@@ -196,7 +203,11 @@ select_commit() {
     fi
 
     if fzf_at_least "0.63.0"; then
-        fzf_args+=(--footer-border=inline)
+        if fzf_at_least "0.72.0"; then
+            fzf_args+=(--footer-border=inline)
+        else
+            fzf_args+=(--footer-border=line)
+        fi
         if fzf_at_least "0.77.0"; then
             fzf_args+=(--footer=' tab stage · S-tab unstage · ^v staged preview · ^r refresh · 󰌑 commit ')
         else
