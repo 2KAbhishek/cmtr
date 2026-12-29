@@ -69,9 +69,9 @@ preview_unstaged() {
     [ -z "$file" ] && exit 0
     local diff_out
     if command -v delta &>/dev/null; then
-        diff_out="$(git diff --color=always -- "$file" 2>/dev/null | delta --width "${FZF_PREVIEW_COLUMNS:-80}")"
+        diff_out="$(git diff --color=always -- "$file" 2>/dev/null | head -n 400 | delta --paging=never --width "${FZF_PREVIEW_COLUMNS:-80}")"
     else
-        diff_out="$(git diff --color=always -- "$file" 2>/dev/null)"
+        diff_out="$(git diff --color=always -- "$file" 2>/dev/null | head -n 400)"
     fi
     if [ -n "$diff_out" ]; then
         printf '%s\n' "$diff_out"
@@ -91,9 +91,9 @@ preview_staged() {
     [ -z "$file" ] && exit 0
     local diff_out
     if command -v delta &>/dev/null; then
-        diff_out="$(git diff --cached --color=always -- "$file" 2>/dev/null | delta --width "${FZF_PREVIEW_COLUMNS:-80}")"
+        diff_out="$(git diff --cached --color=always -- "$file" 2>/dev/null | head -n 400 | delta --paging=never --width "${FZF_PREVIEW_COLUMNS:-80}")"
     else
-        diff_out="$(git diff --cached --color=always -- "$file" 2>/dev/null)"
+        diff_out="$(git diff --cached --color=always -- "$file" 2>/dev/null | head -n 400)"
     fi
     if [ -n "$diff_out" ]; then
         printf '%s\n' "$diff_out"
@@ -109,7 +109,8 @@ stage_file() {
 
 unstage_file() {
     local file="$1"
-    [ -n "$file" ] && git restore --staged -- "$file" 2>/dev/null || git reset -q HEAD -- "$file" 2>/dev/null || true
+    [ -n "$file" ] || return 0
+    git restore --staged -- "$file" 2>/dev/null || git reset -q HEAD -- "$file" 2>/dev/null || true
 }
 
 select_commit_fallback() {
