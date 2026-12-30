@@ -197,7 +197,7 @@ select_commit() {
             --accept-nth=2
             --ghost='Filter changed files...'
             --footer-border=inline
-            --footer=$'󰌒  stage   · 󰹺  unstage  · 󰌑  commit\n^v  staged · ^r 󰑓 refresh · Esc 󰗼 quit'
+            --footer=$'󰌒  stage   · 󰹺  unstage  · 󰌑  commit\n^v  staged · ^r 󰑓 refresh'
             --track
             --id-nth=2
             --preview2="$q_script --preview-staged {2}"
