@@ -191,15 +191,17 @@ select_commit() {
         fi
         fzf_args+=(
             --highlight-line
+            --list-border=rounded
+            --list-label=' 󰊢 Changes '
             --preview-label='  Unstaged '
             --accept-nth=2
             --ghost='Filter changed files...'
             --footer-border=inline
-            --footer=' tab stage · S-tab unstage · ^v staged preview · ^r refresh · 󰌑 commit '
+            --footer=$'󰌒  stage · 󰹺  unstage · 󰌑  commit\n^v  staged · ^r 󰑓 refresh · Esc 󰗼 quit'
             --track
             --id-nth=2
             --preview2="$q_script --preview-staged {2}"
-            --preview2-window='40%:wrap:border-top'
+            --preview2-window='40%:wrap:border-rounded'
             --preview2-label='  Staged '
             --bind="ctrl-v:toggle-preview2"
         )
